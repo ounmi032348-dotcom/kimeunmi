@@ -1294,7 +1294,7 @@
 </style>
 
 
-<script src="content.js"></script><!-- 「웹에 반영하기」로 올린 내용. 페이지 그림이 그려지기 전에 읽혀야 깜빡이지 않는다. -->
+<script src="content.js"></script><script src="phone.js"></script><!-- 「웹에 반영하기」로 올린 내용. 페이지 그림이 그려지기 전에 읽혀야 깜빡이지 않는다. -->
 </head>
 
 <body>
@@ -2144,7 +2144,7 @@
      입력값은 저장·전송되지 않으며, 문자 앱 본문에 채워 넣기만 합니다. */
   var form = document.getElementById('consultForm');
   var statusEl = document.getElementById('formStatus');
-  var PHONE = '01049380323';
+  var PHONE = (window.EM_PHONE || {}).digits || '01049380323';   /* 관리자 「전화번호」 칸에서 바꾼 번호 */
 
   function val(id) {
     var el = document.getElementById(id);
@@ -2183,7 +2183,7 @@
       var sep = isIOS ? '&' : '?';
       var href = 'sms:' + PHONE + sep + 'body=' + encodeURIComponent(body);
 
-      statusEl.textContent = '문자 앱을 여는 중입니다. 앱이 열리지 않으면 010-4938-0323 으로 직접 연락해 주세요. (작성 내용은 서버에 저장되지 않습니다.)';
+      statusEl.textContent = '문자 앱을 여는 중입니다. 앱이 열리지 않으면 ' + ((window.EM_PHONE || {}).text || '010-4938-0323') + ' 으로 직접 연락해 주세요. (작성 내용은 서버에 저장되지 않습니다.)';
       window.location.href = href;
     });
   }

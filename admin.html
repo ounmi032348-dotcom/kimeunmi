@@ -31,7 +31,7 @@
   .btn-ghost{background:transparent; color:var(--indigo); border:1.4px solid var(--indigo);}
   .btn-danger{background:#fff; color:#B5477A; border:1.4px solid #E5A8C2;}
   .btn-sm{padding:6px 14px; font-size:13px;}
-  input[type=password], input[type=text]{padding:12px 16px; border:1px solid var(--line); border-radius:10px;
+  input[type=password], input[type=text], input[type=tel]{padding:12px 16px; border:1px solid var(--line); border-radius:10px;
     font-family:inherit; font-size:15px; width:100%; max-width:280px;}
   .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
   table{width:100%; border-collapse:collapse; font-size:14px;}
@@ -88,7 +88,7 @@
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:alt" content="컬러미 메이크업 아카데미 - 천안·아산 퍼스널컬러 메이크업 김은미">
 <meta name="twitter:image" content="https://www.colormemakeup.com/og-cover-2.jpg">
-<script src="content.js"></script><!-- 「웹에 반영하기」로 올린 내용. 페이지 그림이 그려지기 전에 읽혀야 깜빡이지 않는다. -->
+<script src="content.js"></script><script src="phone.js"></script><!-- 「웹에 반영하기」로 올린 내용. 페이지 그림이 그려지기 전에 읽혀야 깜빡이지 않는다. -->
 </head>
 <body>
 <header>
@@ -134,6 +134,18 @@
         아래 <b>백업 내보내기</b>를 먼저 받아 두시면 언제든 그 시점으로 돌아갈 수 있습니다.</p>
     </div>
 
+
+    <!-- 전화번호 -->
+    <div class="card" id="telCard">
+      <h2>&#128222; 전화번호</h2>
+      <p class="desc">여기서 한 번만 고치면 <b>홈페이지 여덟 페이지의 번호가 모두</b> 바뀝니다. 전화 걸기·문자 보내기 단추도 같이 바뀝니다.<br>
+        손님에게 보이려면 위의 <b>「웹에 반영하기」</b>를 눌러 주세요.</p>
+      <div class="row">
+        <input type="tel" id="telInput" inputmode="tel" autocomplete="off" aria-label="홈페이지에 보일 전화번호" aria-describedby="telMsg" placeholder="010-0000-0000">
+        <button type="button" class="btn btn-ghost" id="telUndo">고치기 전으로</button>
+      </div>
+      <p class="desc" id="telMsg" role="status" style="margin:10px 0 0;"></p>
+    </div>
 
     <!-- 여기서 바로 고치기 -->
     <div class="card" id="emQuick">
@@ -445,6 +457,7 @@
         ['em_cms', 'em_cms_img', 'em_reviews', 'em_inquiries'].forEach(function(k){
           if (data[k]) localStorage.setItem(k, data[k]);
         });
+        localStorage.removeItem('em_cms_base');
         var m = document.getElementById('backupMsg'); m.textContent = '복원되었습니다!'; m.style.display = 'block';
         renderInquiries(); renderReviews();
       } catch(e) { alert('올바른 백업 파일이 아니에요.'); }
@@ -489,6 +502,17 @@
     try { var v = JSON.parse(localStorage.getItem(k)); return v === null ? fb : v; }
     catch(e){ return fb; }
   }
+  /* 글은 「웹에 반영된 것」 위에 「이 기기에서 고친 것」을 얹는다.
+     예전에는 통째로 갈아끼워서, 다른 기기에서 반영한 글이나 번호가 지워질 수 있었다.
+     em_cms_base = 이 기기가 마지막으로 반영한 내용. 그 뒤 손대지 않은 글은 반영된 쪽을 따른다. */
+  (function tidy(){
+    if (Date.now() - Number(localStorage.getItem('em_pub_at') || 0) < 10 * 60 * 1000) return;  /* 방금 반영한 것은 올라가는 중 */
+    var base = readJSON('em_cms_base', null), my = readJSON('em_cms', null), pub = (PUB.data || {}).em_cms || {};
+    if (!base || !my) return;
+    Object.keys(my).forEach(function(k){ if (my[k] === base[k] && pub[k] !== undefined) delete my[k]; });
+    if (Object.keys(my).length) localStorage.setItem('em_cms', JSON.stringify(my));
+    else localStorage.removeItem('em_cms');
+  })();
   function mine(){
     var data = {};
     KEYS.forEach(function(k){
@@ -496,6 +520,7 @@
       if (v !== null) { try { data[k] = JSON.parse(v); } catch(e){} }
       else if (PUB.data && PUB.data[k] !== undefined) { data[k] = PUB.data[k]; }
     });
+    if (data.em_cms) data.em_cms = Object.assign({}, (PUB.data || {}).em_cms, data.em_cms);
     return { data: data, media: readJSON('em_cms_img', {}) };
   }
   function count(){
@@ -518,6 +543,7 @@
       : '고치신 내용이 <b>모두 반영돼 있습니다.</b>';
   }
   draw();
+  window.EM_PUBDRAW = draw;
 
   function send(payload){
     return fetch('/api/publish', {
@@ -532,6 +558,11 @@
 
   var go = document.getElementById('pubGo');
   if (go) go.addEventListener('click', function(){
+    if (window.EM_TEL_BAD) {
+      alert('전화번호가 덜 적혀 있습니다.\n「전화번호」 칸을 확인하신 뒤 다시 눌러 주세요.');
+      var ti = document.getElementById('telInput'); if (ti) ti.focus();
+      return;
+    }
     var pin = prompt('확인을 위해 비밀번호를 한 번 더 넣어 주세요.');
     if (pin === null) return;
     var m = mine();
@@ -554,7 +585,12 @@
       if (!steps.length){
         go.disabled = false; go.textContent = '웹에 반영하기';
         alert('반영했습니다.\n1~2분 뒤 홈페이지에서 확인해 보세요.\n(바로 안 바뀌면 새로고침을 한 번 해 주세요)');
-        PUB.data = m.data; draw();
+        PUB.data = m.data;
+        try {
+          localStorage.setItem('em_cms_base', JSON.stringify(m.data.em_cms || {}));
+          localStorage.setItem('em_pub_at', String(Date.now()));
+        } catch(e) {}
+        draw();
         return;
       }
       send(steps.shift()).then(function(r){
@@ -620,7 +656,7 @@
   /* 한 자리의 지금 값 = 저장된 것이 있으면 그것, 없으면 원래 것 — 칸별로 쪼개서 */
   function partsOf(key){
     var f = FIELD[key]; if (!f) return [];
-    var saved = read('em_cms')[key];
+    var saved = Object.assign({}, ((window.EM_PUBLISHED || {}).data || {}).em_cms, read('em_cms'))[key];
     if (saved === undefined) return f.orig.slice();
     /* 저장된 통짜 글을 틀에 맞춰 다시 쪼갠다 */
     var rx = new RegExp('^' + f.tpl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -726,12 +762,54 @@
     }
     if (!confirm('이 글을 원래 내용으로 되돌릴까요?')) return;
     var key = id.split('#')[0];
-    var t = read('em_cms'); delete t[key]; write('em_cms', t);
+    var t = read('em_cms'), uf = FIELD[key];
+    if (uf) t[key] = uf.tpl.replace(/\{(\d)\}/g, function(_, n){ return uf.orig[+n] === undefined ? '' : uf.orig[+n]; });
+    else delete t[key];
+    write('em_cms', t);
     paintText();
   });
 
   box.querySelectorAll('[data-empage]').forEach(function(t){ t.setAttribute('aria-expanded', 'false'); });
   paintText(); paintImg();
+})();
+
+/* ── 전화번호 ───────────────────────────────────────────────
+   글과 같은 자리(em_cms)에 phone 이라는 이름으로 둔다. 그래서 「웹에 반영하기」·백업이 그대로 통한다.
+   페이지에 넣는 일은 phone.js 가 한다. */
+(function(){
+  var P = window.EM_PHONE, inp = document.getElementById('telInput'), msg = document.getElementById('telMsg');
+  if (!P || !inp) return;
+  function read(){ try { return JSON.parse(localStorage.getItem('em_cms') || '{}') || {}; } catch(e){ return {}; } }
+  function pub(){ return P.format((((window.EM_PUBLISHED || {}).data || {}).em_cms || {}).phone) || P.base; }
+  function say(t, bad){ msg.textContent = t; msg.style.color = bad ? '#B5477A' : ''; }
+  function state(){
+    var v = P.format(read().phone) || pub();
+    say(v === pub() ? '지금 홈페이지 번호: ' + pub()
+                    : '저장됨: ' + v + ' (아직 이 기기에서만 보입니다. 「웹에 반영하기」를 눌러 주세요)' +
+                      (/^01/.test(v) ? '' : ' · 휴대폰 번호가 아니면 손님이 문자 보내기 단추를 쓸 수 없습니다.'));
+  }
+  function save(v){
+    var o = read();
+    if (v === pub()) delete o.phone; else o.phone = v;      /* 이미 반영된 번호면 따로 적어 둘 것이 없다 */
+    try {
+      if (Object.keys(o).length) localStorage.setItem('em_cms', JSON.stringify(o));
+      else localStorage.removeItem('em_cms');
+    }
+    catch(e){ say('저장 공간이 꽉 차서 저장하지 못했습니다.', true); return; }
+    state(); if (window.EM_PUBDRAW) window.EM_PUBDRAW();
+  }
+  inp.value = P.format(read().phone) || pub();
+  state();
+  inp.addEventListener('input', function(){
+    var v = P.format(inp.value);
+    window.EM_TEL_BAD = !v;
+    if (v) save(v);
+    else say('번호를 끝까지 적어 주세요. 아직 저장하지 않았습니다. (예: 010-1234-5678)', true);
+  });
+  inp.addEventListener('blur', function(){ var v = P.format(inp.value); if (v) inp.value = v; });
+  document.getElementById('telUndo').addEventListener('click', function(){
+    window.EM_TEL_BAD = false; inp.value = pub(); save(pub());
+  });
 })();
 </script>
 </body>
